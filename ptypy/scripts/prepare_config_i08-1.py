@@ -36,7 +36,13 @@ def main(args: Sequence[str] | None = None) -> None:
     # client = from_uri(os.environ["TILED_URL"], auth=WorkflowsAuth())
     client = from_uri("https://tiled.diamond.ac.uk")
 
-    scan = client["i08-1"][proposal_code][instrument_session][params.scan_id]["primary"]
+    primary = client["i08-1"][proposal_code][instrument_session][params.scan_id][
+        "primary"
+    ]
+
+    baseline = client["i08-1"][proposal_code][instrument_session][params.scan_id][
+        "baseline"
+    ]
 
     scan_number = client["i08-1"][proposal_code][instrument_session][
         params.scan_id
@@ -45,15 +51,15 @@ def main(args: Sequence[str] | None = None) -> None:
     with open("/tmp/scan_number.txt", "w") as w:
         w.write(str(scan_number))
 
-    AndorMarana = scan["andor_detector"].data_sources()[0]
+    AndorMarana = primary["andor_detector"].data_sources()[0]
     intensities_key = AndorMarana.parameters["dataset"]
     intensities_file = AndorMarana.assets[0].data_uri.removeprefix("file://localhost")
 
-    SampleX = scan["SampleX"].data_sources()[0]
+    SampleX = primary["SampleX"].data_sources()[0]
     positions_file = SampleX.assets[0].data_uri.removeprefix("file://localhost")
     fast_key = SampleX.parameters["dataset"]
 
-    SampleY = scan["SampleY"].data_sources()[0]
+    SampleY = primary["SampleY"].data_sources()[0]
     slow_key = SampleY.parameters["dataset"]
 
     with open("/tmp/ptypy_config.yaml", "r") as f:
@@ -73,6 +79,8 @@ def main(args: Sequence[str] | None = None) -> None:
 
     data_scan["data"]["intensities"]["file"] = intensities_file
     data_scan["data"]["intensities"]["key"] = intensities_key
+
+    data_scan["data"]["recorded_energy"] = float(baseline["pgm-energy"][0] * 0.001)
 
     scan_positions = data_scan["data"]["positions"]
     scan_positions["file"] = positions_file
