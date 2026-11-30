@@ -146,9 +146,6 @@ spec:
           > $OUTPUT/notebook-{{`{{ inputs.parameters.scanNumber }}`}}.log 2>&1
 
         python -m jupyter nbconvert "$OUTPUT/xrd1d-notebook-{{`{{ inputs.parameters.scanNumber }}`}}.ipynb" \
-          --to html --output xanes-sparse-output
-
-        python -m jupyter nbconvert "$OUTPUT/xrd1d-notebook-{{`{{ inputs.parameters.scanNumber }}`}}.ipynb" \
           --to html --no-input --output xrd1d-output-{{`{{ inputs.parameters.scanNumber }}`}} \
           --output-dir $OUTPUT
 
@@ -168,10 +165,6 @@ spec:
           none: {}
       - name: notebook-log
         path: "{{`{{ inputs.parameters.outputFolder }}`}}/{{`{{ inputs.parameters.scanNumber }}`}}/notebook-{{`{{ inputs.parameters.scanNumber }}`}}.log"
-        archive:
-          none: {}
-      - name: azimuthal-plot
-        path: "{{`{{ inputs.parameters.outputFolder }}`}}/{{`{{ inputs.parameters.scanNumber }}`}}/azimuthal-integrated-plot.png"
         archive:
           none: {}
     podSpecPatch: |
