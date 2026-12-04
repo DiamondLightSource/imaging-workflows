@@ -269,7 +269,7 @@ spec:
         print(f'converting this recon: {chosen_recon}\ninto jpegs...')
 
         #load obj and probe
-        with h5py.File(chosen_recon,'r') as f:
+        with h5py.File(chosen_recon,'r',swmr=True) as f:
           obj = np.squeeze(f['/entry_1/process_1/output_1/object'][()])
           probe = np.squeeze(f['/entry_1/process_1/output_1/probe'][()])
 
