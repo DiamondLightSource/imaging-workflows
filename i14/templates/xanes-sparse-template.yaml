@@ -40,7 +40,7 @@ spec:
       name: tmp
     spec:
       accessModes:
-      - ReadWriteOnce
+      - ReadWriteMany
       resources:
         requests:
           storage: 20Gi
@@ -55,27 +55,54 @@ spec:
       volumeMounts:
       - name: tmp
         mountPath: /tmp
-  - name: xanes-sparse-notebook
+  - name: xanes-sparse-workflow
     steps:
-    - - name: xanes-sparse
-        template: gen-notebook-tmp
+    - - name: per-scan-range
+        template: scan-range-tmp
         arguments:
           parameters:
-          - name: outputFolder
-            value: "{{`{{ workflow.parameters.outputFolder }}`}}"
-          - name: visitDir
-            value: "{{`{{ workflow.parameters.visitdir }}`}}"
           - name: first
             value: "{{`{{=jsonpath(item.multiScan,'$.start')}}`}}"
           - name: last
             value: "{{`{{=jsonpath(item.multiScan,'$.end')}}`}}"
           - name: exclude
             value: "{{`{{=jsonpath(item.multiScan,'$.excluded')}}`}}"
+        withParam: "{{`{{ workflow.parameters.multiScan }}`}}"
+  - name: scan-range-tmp
+    inputs:
+      parameters:
+      - name: first
+      - name: last
+      - name: exclude
+    steps:
+    - - name: xanes-sparse-notebook
+        template: gen-notebook-tmp
+        arguments:
+          parameters:
+          - name: first
+            value: "{{`{{inputs.parameters.first}}`}}"
+          - name: last
+            value: "{{`{{inputs.parameters.last}}`}}"
+          - name: exclude
+            value: "{{`{{inputs.parameters.exclude}}`}}"
+          - name: scanDir
+            value: "{{`{{ workflow.parameters.outputFolder }}`}}/xanes_sparse_{{`{{ inputs.parameters.first }}`}}_{{`{{ inputs.parameters.last }}`}}"
+          - name: visitDir
+            value: "{{`{{ workflow.parameters.visitdir }}`}}"
           - name: edgeElement
             value: "{{`{{ workflow.parameters.edgeElement }}`}}-{{`{{ workflow.parameters.edgeTransition }}`}}"
           - name: normalise
             value: "{{`{{ workflow.parameters.normalise }}`}}"
-        withParam: "{{`{{ workflow.parameters.multiScan }}`}}"
+    - - name: generate-tiffs
+        template: gen-tiffs-tmpl
+        arguments:
+          parameters:
+          - name: scanDir
+            value: "{{`{{ workflow.parameters.outputFolder }}`}}/xanes_sparse_{{`{{ inputs.parameters.first }}`}}_{{`{{ inputs.parameters.last }}`}}"
+          - name: first
+            value: "{{`{{inputs.parameters.first}}`}}"
+          - name: last
+            value: "{{`{{inputs.parameters.last}}`}}"
   - name: gen-notebook-tmp
     inputs:
       parameters:
@@ -83,7 +110,7 @@ spec:
       - name: first
       - name: last
       - name: exclude
-      - name: outputFolder
+      - name: scanDir
       - name: edgeElement
       - name: normalise
     script:
@@ -97,16 +124,16 @@ spec:
       source: |
         ERROR_TXT="raise error"
         ERROR_STR="An error arose within the executed notebook. Please open the output file to check."
-        OUTPUT="{{`{{ inputs.parameters.outputFolder }}`}}/xanes_sparse_{{`{{ inputs.parameters.first }}`}}_{{`{{ inputs.parameters.last }}`}}"
-        mkdir -p $OUTPUT
+        OUTPUT="{{`{{ inputs.parameters.scanDir }}`}}"
+        mkdir -p "$OUTPUT"
 
         python -m papermill /tmp/notebook.ipynb \
-          $OUTPUT/xanes-sparse-notebook.ipynb \
+          "$OUTPUT/xanes-sparse-notebook.ipynb" \
           -p first "{{`{{ inputs.parameters.first }}`}}" \
           -p last "{{`{{ inputs.parameters.last }}`}}" \
           -p exclude "{{`{{ inputs.parameters.exclude }}`}}" \
           -p visit_dir "{{`{{ inputs.parameters.visitDir }}`}}" \
-          -p outpath "{{`{{ inputs.parameters.outputFolder }}`}}/i14-xanes_sparse_stack_autoprocessing0.nxs" \
+          -p outpath "$OUTPUT/i14-xanes_sparse_stack_autoprocessing0.nxs" \
           -p edge_element "{{`{{ inputs.parameters.edgeElement }}`}}" \
           -p sztol 0.9 \
           -p completion_rank 6 \
@@ -115,10 +142,10 @@ spec:
           -p num_final_iteration 2000 \
           -p normalised "{{`{{ inputs.parameters.normalise }}`}}" \
           -p auto_processing False \
-          > $OUTPUT/notebook.log 2>&1
+          > "$OUTPUT/notebook.log" 2>&1
 
-        python -m jupyter nbconvert $OUTPUT/xanes-sparse-notebook.ipynb \
-          --to html --output xanes-sparse-output
+        python -m jupyter nbconvert "$OUTPUT/xanes-sparse-notebook.ipynb" \
+          --to html --output xanes-sparse-output --output-dir "$OUTPUT"
 
         grep -q "$ERROR_TXT" "$OUTPUT/notebook.log" && { echo "$ERROR_STR" >&2; exit 1; } || exit 0
         # Raise an exit code to display failure of task if error text found in log
@@ -128,14 +155,76 @@ spec:
         mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
       - name: tmp
         mountPath: /tmp
+      resources:
+        requests: {cpu: 4, memory: 30Gi}
+        limits:   {cpu: 4, memory: 30Gi}
     outputs:
       artifacts:
       - name: xanes-sparse
-        path: "{{`{{ inputs.parameters.outputFolder }}`}}/xanes_sparse_{{`{{ inputs.parameters.first }}`}}_{{`{{ inputs.parameters.last }}`}}/xanes-sparse-output.html"
+        path: "{{`{{ inputs.parameters.scanDir }}`}}/xanes-sparse-output.html"
+        optional: true
         archive:
           none: {}
       - name: notebook-log
-        path: "{{`{{ inputs.parameters.outputFolder }}`}}/xanes_sparse_{{`{{ inputs.parameters.first }}`}}_{{`{{ inputs.parameters.last }}`}}/notebook.log"
+        path: "{{`{{ inputs.parameters.scanDir }}`}}/notebook.log"
+        archive:
+          none: {}
+
+  - name: gen-tiffs-tmpl
+    inputs:
+      parameters:
+      - name: scanDir
+      - name: first
+      - name: last
+    script:
+      image: gitlab.diamond.ac.uk:5050/i14/i14_utility/xanes:v0.2
+      env:
+      - name: HOME
+        value: /tmp
+      - name: HDF5_PLUGIN_PATH
+        value: /opt/venv/lib64/python3.12/site-packages/hdf5plugin/plugins/
+      command: [python3]
+      source: |
+        from pathlib import Path
+
+        import h5py
+        import numpy as np
+        import tifffile
+
+        output_folder = Path("{{`{{ inputs.parameters.scanDir }}`}}")
+        first = "{{`{{ inputs.parameters.first }}`}}"
+        last = "{{`{{ inputs.parameters.last }}`}}"
+
+        input_data = output_folder / f"i14_{first}_{last}_completion.hdf5"
+        out_dir = output_folder / "tiffs"
+        out_dir.mkdir(exist_ok=True)
+
+        with h5py.File(input_data, "r") as f:
+            dataset = f["/exchange/data"]
+            assert isinstance(dataset, h5py.Dataset)
+            data = dataset[()].astype(np.float32)
+
+        stack = np.moveaxis(data, -1, 0)
+        for i, frame in enumerate(stack):
+            tifffile.imwrite(out_dir / f"slice_{i:05d}.tif", frame, photometric="minisblack", imagej=True)
+        tifffile.imwrite(output_folder / "stack.tif", stack, imagej=True, metadata={"axes": "ZYX"})
+
+      volumeMounts:
+      - name: session
+        mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
+      - name: tmp
+        mountPath: /tmp
+      resources:
+        requests: {cpu: 1, memory: 4Gi}
+        limits:   {cpu: 1, memory: 4Gi}
+    outputs:
+      artifacts:
+      - name: tiff-folder
+        path: "{{`{{ inputs.parameters.scanDir }}`}}/tiffs/"
+        archive:
+          tar: {}
+      - name: tiff-stack
+        path: "{{`{{ inputs.parameters.scanDir }}`}}/stack.tif"
         archive:
           none: {}
     podSpecPatch: |
@@ -173,6 +262,6 @@ spec:
       tasks:
       - name: setup
         template: xanes-sparse-mount-files
-      - name: run-xanes-sparse-notebook
-        template: xanes-sparse-notebook
+      - name: run-xanes-sparse
+        template: xanes-sparse-workflow
         dependencies: [setup]
