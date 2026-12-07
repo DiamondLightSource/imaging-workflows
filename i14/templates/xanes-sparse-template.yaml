@@ -152,7 +152,7 @@ spec:
           "$OUTPUT/xanes-sparse-notebook.ipynb" \
           -p first "{{`{{ inputs.parameters.first }}`}}" \
           -p last "{{`{{ inputs.parameters.last }}`}}" \
-          -p exclude "{{`{{ inputs.parameters.exclude }}`}}" \
+          -y "{exclude: {{`{{ inputs.parameters.exclude }}`}}, normalised: {{`{{ inputs.parameters.normalise }}`}}}" \
           -p visit_dir "{{`{{ inputs.parameters.visitDir }}`}}" \
           -p outpath "$OUTPUT/i14-xanes_sparse_stack_autoprocessing0.nxs" \
           -p edge_element "{{`{{ inputs.parameters.edgeElement }}`}}" \
@@ -161,7 +161,6 @@ spec:
           -p tol_residual 1e-4 \
           -p num_short_iteration 75 \
           -p num_final_iteration 2000 \
-          -p normalised "{{`{{ inputs.parameters.normalise }}`}}" \
           -p auto_processing False \
           > "$OUTPUT/notebook.log" 2>&1
 
