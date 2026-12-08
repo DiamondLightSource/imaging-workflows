@@ -36,63 +36,94 @@ spec:
     - name: edgeTransition
       value: "La"
     - name: elementToAlign
-      value: None
+      value: "Pb"
     - name: transitionToAlign
-      value: None
+      value: "La"
     - name: max_fractional_shift
       value: "0.2"
     - name: brute
       value: "false"
     - name: normalise
       value: "true"
+  volumeClaimGC:
+    strategy: OnWorkflowCompletion
   volumeClaimTemplates:
   - metadata:
       name: tmp
     spec:
       accessModes:
-      - ReadWriteOnce
+      - ReadWriteMany
       resources:
         requests:
-          storage: 20Gi
+          storage: 1Gi
       storageClassName: netapp
+  volumes:
+  - name: session
+    hostPath:
+      path: "{{`{{ workflow.parameters.visitdir }}`}}"
+      type: Directory
+  tolerations:
+  - key: nodegroup
+    operator: Equal
+    value: workflows
+    effect: NoSchedule
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+        - matchExpressions:
+          - key: nodegroup
+            operator: In
+            values:
+            - workflows
   templates:
   - name: xanes-mount-files
     script:
-      image: python:3.10
-      command: [bash]
+      image: busybox:1.36
+      command: [sh]
       source: |
         echo '{{ .Files.Get "notebooks/xanes_autoprocessing0.ipynb" | b64enc }}' | base64 -d > /tmp/notebook.ipynb
       volumeMounts:
       - name: tmp
         mountPath: /tmp
-  - name: xanes-notebook
+  - name: xanes-workflow
     steps:
-    - - name: gen-element-to-align
-        template: gen-element-to-align-tmp
+    - - name: per-scan-range
+        template: scan-range-tmp
         arguments:
           parameters:
-          - name: edgeElement
-            value: "{{`{{ workflow.parameters.edgeElement }}`}}-{{`{{ workflow.parameters.edgeTransition }}`}}"
-          - name: elementToAlign
-            value: "{{`{{ workflow.parameters.elementToAlign }}`}}-{{`{{ workflow.parameters.transitionToAlign }}`}}"
-    - - name: gen-notebook
-        template: gen-notebook-tmp
-        arguments:
-          parameters:
-          - name: outputFolder
-            value: "{{`{{ workflow.parameters.outputFolder }}`}}"
-          - name: visitDir
-            value: "{{`{{ workflow.parameters.visitdir }}`}}"
           - name: first
             value: "{{`{{=jsonpath(item.multiScan,'$.start')}}`}}"
           - name: last
             value: "{{`{{=jsonpath(item.multiScan,'$.end')}}`}}"
           - name: exclude
             value: "{{`{{=jsonpath(item.multiScan,'$.excluded')}}`}}"
+        withParam: "{{`{{ workflow.parameters.multiScan }}`}}"
+  - name: scan-range-tmp
+    inputs:
+      parameters:
+      - name: first
+      - name: last
+      - name: exclude
+    steps:
+    - - name: xanes-notebook
+        template: gen-notebook-tmp
+        arguments:
+          parameters:
+          - name: first
+            value: "{{`{{inputs.parameters.first}}`}}"
+          - name: last
+            value: "{{`{{inputs.parameters.last}}`}}"
+          - name: exclude
+            value: "{{`{{inputs.parameters.exclude}}`}}"
+          - name: scanDir
+            value: "{{`{{ workflow.parameters.outputFolder }}`}}/xanes-{{`{{ inputs.parameters.first }}`}}-{{`{{ inputs.parameters.last }}`}}"
+          - name: visitDir
+            value: "{{`{{ workflow.parameters.visitdir }}`}}"
           - name: edgeElement
             value: "{{`{{ workflow.parameters.edgeElement }}`}}-{{`{{ workflow.parameters.edgeTransition }}`}}"
           - name: elementToAlign
-            value: "{{`{{ steps.gen-element-to-align.outputs.result }}`}}"
+            value: "{{`{{= (workflow.parameters.elementToAlign == 'None' || workflow.parameters.transitionToAlign == 'None') ? 'None' : workflow.parameters.elementToAlign + '-' + workflow.parameters.transitionToAlign }}`}}"
           - name: max_fractional_shift
             value: "{{`{{ workflow.parameters.max_fractional_shift }}`}}"
           - name: brute
@@ -101,19 +132,12 @@ spec:
             value: "{{`{{ workflow.parameters.method }}`}}"
           - name: normalise
             value: "{{`{{ workflow.parameters.normalise }}`}}"
-        withParam: "{{`{{ workflow.parameters.multiScan }}`}}"
-  - name: gen-element-to-align-tmp
-    inputs:
-      parameters:
-      - name: edgeElement
-      - name: elementToAlign
-    script:
-      image: python:3.10
-      command: [python]
-      source: |
-        if "None" in "{{`{{ workflow.parameters.elementToAlign }}`}}":
-          elementToAlign = "None"
-          # elementToAlign = f"{{`{{ workflow.parameters.edgeElement }}`}}"
+    - - name: generate-tiffs
+        template: gen-tiffs-tmpl
+        arguments:
+          parameters:
+          - name: scanDir
+            value: "{{`{{ workflow.parameters.outputFolder }}`}}/xanes-{{`{{ inputs.parameters.first }}`}}-{{`{{ inputs.parameters.last }}`}}"
   - name: gen-notebook-tmp
     inputs:
       parameters:
@@ -121,7 +145,7 @@ spec:
       - name: first
       - name: last
       - name: exclude
-      - name: outputFolder
+      - name: scanDir
       - name: edgeElement
       - name: elementToAlign
       - name: max_fractional_shift
@@ -139,17 +163,16 @@ spec:
       source: |
         ERROR_TXT="raise error"
         ERROR_STR="An error arose within the executed notebook. Please open the output file to check."
-        OUTPUT="{{`{{ inputs.parameters.outputFolder }}`}}/xanes-{{`{{ inputs.parameters.first }}`}}-{{`{{ inputs.parameters.last }}`}}"
-        mkdir -p $OUTPUT
+        OUTPUT="{{`{{ inputs.parameters.scanDir }}`}}"
+        mkdir -p "$OUTPUT"
 
         python -m papermill /tmp/notebook.ipynb \
-          $OUTPUT/xanes-notebook.ipynb \
+          "$OUTPUT/xanes-notebook.ipynb" \
           -p first "{{`{{ inputs.parameters.first }}`}}" \
           -p last "{{`{{ inputs.parameters.last }}`}}" \
-          -p exclude "{{`{{ inputs.parameters.exclude }}`}}" \
+          -y "{exclude: {{`{{ inputs.parameters.exclude }}`}}, normalised: {{`{{ inputs.parameters.normalise }}`}}, brute: {{`{{ inputs.parameters.brute }}`}}}" \
           -p visit_dir "{{`{{ inputs.parameters.visitDir }}`}}" \
-          -p outpath "{{`{{ inputs.parameters.outputFolder }}`}}/i14-xanes-auto.nxs" \
-          -p normalised "{{`{{ inputs.parameters.normalise }}`}}" \
+          -p outpath "$OUTPUT/i14-xanes-auto.nxs" \
           -p method "{{`{{ inputs.parameters.method }}`}}" \
           -p edge_element "{{`{{ inputs.parameters.edgeElement }}`}}" \
           -p element_to_align "{{`{{ inputs.parameters.elementToAlign }}`}}" \
@@ -157,13 +180,11 @@ spec:
           -p sztol 0.9 \
           -p ref_index None \
           -p max_fractional_shift "{{`{{ inputs.parameters.max_fractional_shift }}`}}" \
-          -p brute "{{`{{ inputs.parameters.brute }}`}}" \
           -p auto_processing False \
-          > $OUTPUT/notebook.log 2>&1
+          > "$OUTPUT/notebook.log" 2>&1
 
-        python -m jupyter nbconvert $OUTPUT/xanes-notebook.ipynb \
-          --to html --output xanes-output \
-          --output-dir $OUTPUT
+        python -m jupyter nbconvert "$OUTPUT/xanes-notebook.ipynb" \
+          --to html --output xanes-output --output-dir "$OUTPUT"
 
         grep -q "$ERROR_TXT" "$OUTPUT/notebook.log" && { echo "$ERROR_STR" >&2; exit 1; } || exit 0
         # Raise an exit code to display failure of task if error text found in log
@@ -173,59 +194,88 @@ spec:
         mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
       - name: tmp
         mountPath: /tmp
+      resources:
+        requests: {cpu: 4, memory: 30Gi}
+        limits:   {cpu: 4, memory: 30Gi}
     outputs:
       artifacts:
       - name: xanes-output
-        path: "{{`{{ inputs.parameters.outputFolder }}`}}/xanes-{{`{{ inputs.parameters.first }}`}}-{{`{{ inputs.parameters.last }}`}}/xanes-output.html"
+        path: "{{`{{ inputs.parameters.scanDir }}`}}/xanes-output.html"
+        optional: true
         archive:
           none: {}
       - name: notebook-log
-        path: "{{`{{ inputs.parameters.outputFolder }}`}}/xanes-{{`{{ inputs.parameters.first }}`}}-{{`{{ inputs.parameters.last }}`}}/notebook.log"
+        path: "{{`{{ inputs.parameters.scanDir }}`}}/notebook.log"
         archive:
           none: {}
       - name: gif
-        path: "{{`{{ inputs.parameters.outputFolder }}`}}/xanes-{{`{{ inputs.parameters.first }}`}}-{{`{{ inputs.parameters.last }}`}}/i14-xanes-auto.gif"
+        path: "{{`{{ inputs.parameters.scanDir }}`}}/i14-xanes-auto.gif"
+        optional: true
         archive:
           none: {}
       - name: png
-        path: "{{`{{ inputs.parameters.outputFolder }}`}}/xanes-{{`{{ inputs.parameters.first }}`}}-{{`{{ inputs.parameters.last }}`}}/i14-xanes-auto.png"
+        path: "{{`{{ inputs.parameters.scanDir }}`}}/i14-xanes-auto.png"
+        optional: true
         archive:
           none: {}
-    podSpecPatch: |
-      containers:
-      - name: main
-        resources:
-          requests:
-            cpu: 10
-            memory: 30Gi
-          limits:
-            cpu: 10
-            memory: 30Gi
-    tolerations:
-    - key: nodegroup
-      operator: Equal
-      value: workflows
-      effect: NoSchedule
-    affinity:
-      nodeAffinity:
-        preferredDuringSchedulingIgnoredDuringExecution:
-        - weight: 100
-          preference:
-            matchExpressions:
-            - key: nodegroup
-              operator: In
-              values:
-              - workflows
-    volumes:
-    - name: session
-      hostPath:
-        path: "{{`{{ workflow.parameters.visitdir }}`}}"
-        type: Directory
+  - name: gen-tiffs-tmpl
+    inputs:
+      parameters:
+      - name: scanDir
+    script:
+      image: gitlab.diamond.ac.uk:5050/i14/i14_utility/xanes:v0.2
+      env:
+      - name: HOME
+        value: /tmp
+      - name: HDF5_PLUGIN_PATH
+        value: /opt/venv/lib64/python3.12/site-packages/hdf5plugin/plugins/
+      command: [python3]
+      source: |
+        from pathlib import Path
+
+        import h5py
+        import numpy as np
+        import tifffile
+
+        output_folder = Path("{{`{{ inputs.parameters.scanDir }}`}}")
+
+        input_data = output_folder / f"i14-xanes-auto.hdf5"
+        out_dir = output_folder / "tiffs"
+        out_dir.mkdir(exist_ok=True)
+
+        with h5py.File(input_data, "r") as f:
+            dataset = f["/exchange/data"]
+            assert isinstance(dataset, h5py.Dataset)
+            data = dataset[()].astype(np.float32)
+
+        stack = np.moveaxis(data, -1, 0)
+        for i, frame in enumerate(stack):
+            tifffile.imwrite(out_dir / f"slice_{i:05d}.tif", frame, photometric="minisblack", imagej=True)
+        tifffile.imwrite(output_folder / "stack.tif", stack, imagej=True, metadata={"axes": "ZYX"})
+
+      volumeMounts:
+      - name: session
+        mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
+      - name: tmp
+        mountPath: /tmp
+      resources:
+        requests: {cpu: 1, memory: 4Gi}
+        limits:   {cpu: 1, memory: 4Gi}
+    outputs:
+      artifacts:
+      - name: tiff-folder
+        path: "{{`{{ inputs.parameters.scanDir }}`}}/tiffs/"
+        archive:
+          tar: {}
+      - name: tiff-stack
+        path: "{{`{{ inputs.parameters.scanDir }}`}}/stack.tif"
+        archive:
+          none: {}
   - name: xanes
     dag:
       tasks:
       - name: setup
         template: xanes-mount-files
-      - name: run-xanes-notebook
-        template: xanes-notebook
+      - name: run-xanes
+        template: xanes-workflow
         dependencies: [setup]
