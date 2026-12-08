@@ -88,14 +88,6 @@ spec:
         mountPath: /tmp
   - name: xanes-workflow
     steps:
-    - - name: gen-element-to-align
-        template: gen-element-to-align-tmp
-        arguments:
-          parameters:
-          - name: edgeElement
-            value: "{{`{{ workflow.parameters.edgeElement }}`}}-{{`{{ workflow.parameters.edgeTransition }}`}}"
-          - name: elementToAlign
-            value: "{{`{{ workflow.parameters.elementToAlign }}`}}-{{`{{ workflow.parameters.transitionToAlign }}`}}"
     - - name: per-scan-range
         template: scan-range-tmp
         arguments:
@@ -131,7 +123,7 @@ spec:
           - name: edgeElement
             value: "{{`{{ workflow.parameters.edgeElement }}`}}-{{`{{ workflow.parameters.edgeTransition }}`}}"
           - name: elementToAlign
-            value: "{{`{{ steps.gen-element-to-align.outputs.result }}`}}"
+            value: "{{`{{= (workflow.parameters.elementToAlign == 'None' || workflow.parameters.transitionToAlign == 'None') ? 'None' : workflow.parameters.elementToAlign + '-' + workflow.parameters.transitionToAlign }}`}}"
           - name: max_fractional_shift
             value: "{{`{{ workflow.parameters.max_fractional_shift }}`}}"
           - name: brute
@@ -146,18 +138,6 @@ spec:
           parameters:
           - name: scanDir
             value: "{{`{{ workflow.parameters.outputFolder }}`}}/xanes-{{`{{ inputs.parameters.first }}`}}-{{`{{ inputs.parameters.last }}`}}"
-  - name: gen-element-to-align-tmp
-    inputs:
-      parameters:
-      - name: edgeElement
-      - name: elementToAlign
-    script:
-      image: python:3.10
-      command: [python]
-      source: |
-        if "None" in "{{`{{ workflow.parameters.elementToAlign }}`}}":
-          elementToAlign = "None"
-          # elementToAlign = f"{{`{{ workflow.parameters.edgeElement }}`}}"
   - name: gen-notebook-tmp
     inputs:
       parameters:
