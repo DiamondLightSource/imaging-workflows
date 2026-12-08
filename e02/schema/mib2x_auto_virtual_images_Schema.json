@@ -6,17 +6,34 @@
         "type": "string",
         "minLength": 1
       },
+      "thresholdUpper": {
+        "type": "number",
+        "maximum": 1,
+        "minimum": 0,
+        "title": "Upper threshold"
+      },
+      "thresholdLower": {
+        "type": "number",
+        "maximum": 1,
+        "minimum": 0,
+        "title": "Lower threshold"
+      },
+      "maskPath": {
+        "title": "Mask path",
+        "type": "string",
+        "minLength": 1
+      },
       "nprocs": {
         "title": "Number of processors",
         "type": "integer",
-        "minimum": 0,
+        "minimum": 1,
         "default": 8
       },
       "memory": {
         "title": "Amount of memory required",
         "type": "string",
         "pattern": "^[0-9]+[GMK]i$",
-        "default": "16Gi"
+        "default": "32Gi"
       }
     }
 }
