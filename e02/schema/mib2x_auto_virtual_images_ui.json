@@ -8,6 +8,21 @@
     },
     {
       "type": "Control",
+      "label": "Upper threshold used by py4DSTEM to find the radius of the bight field disc",
+      "scope": "#/properties/thresholdUpper"
+    },
+    {
+      "type": "Control",
+      "label": "Lower threshold used by py4DSTEM to find the radius of the bight field disc",
+      "scope": "#/properties/thresholdLower"
+    },
+    {
+      "type": "Control",
+      "label": "Path to mask which will be applied to the 4DSTEM data, in order to remove hot pixels before further processing",
+      "scope": "#/properties/maskPath"
+    },
+    {
+      "type": "Control",
       "scope": "#/properties/nprocs"
     },
     {

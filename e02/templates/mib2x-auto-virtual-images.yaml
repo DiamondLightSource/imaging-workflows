@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: ClusterWorkflowTemplate
 metadata:
-  name: e02-virtual-image-auto
+  name: e02-virtual-image-sample
   labels:
     workflows.diamond.ac.uk/science-group-imaging: "true"
   annotations:
@@ -64,6 +64,12 @@ spec:
         parameters:
         - name: sample_name
           value: "{{`{{workflow.parameters.sample_name}}`}}"
+        - name: thresholdUpper
+          value: "{{`{{workflow.parameters.thresholdUpper}}`}}"
+        - name: thresholdLower
+          value: "{{`{{workflow.parameters.thresholdLower}}`}}"
+        - name: maskPath
+          value: "{{`{{workflow.parameters.maskPath}}`}}"
       outputs:
         artifacts:
         - name: find_files_logging
@@ -181,8 +187,8 @@ spec:
 
           todo, checks = check_dataset(hdf5_files,hdf5_timestamps,[no_vir,no_dpc,no_par])
           for item,x in enumerate(todo):
-            cmd_list.append('python py4DSTEM_Virtual_Image.py --hdf5-path=%s --disk-thrs-low=%f --disk-thrs-up=%f --virtual-images=%s --dpc-images=%s --plax=%s --mask-path=%s' %(hdf5_files[todo[item]],0.05,0.2,checks[0][todo[item]],checks[1][todo[item]],checks[2][todo[item]],"/home/ruska/29042024_12bitmask2.h5"))
-            logging.append('python py4DSTEM_Virtual_Image.py --hdf5-path=%s --disk-thrs-low=%f --disk-thrs-up=%f --virtual-images=%s --dpc-images=%s --plax=%s --mask-path=%s' %(hdf5_files[todo[item]],0.05,0.2,checks[0][todo[item]],checks[1][todo[item]],checks[2][todo[item]],"/home/ruska/29042024_12bitmask2.h5"))
+            cmd_list.append('python py4DSTEM_Virtual_Image.py --hdf5-path=%s --disk-thrs-low=%f --disk-thrs-up=%f --virtual-images=%s --dpc-images=%s --plax=%s --mask-path=%s' %(hdf5_files[todo[item]],inputs.parameters.thresholdLower,inputs.parameters.thresholdUpper,checks[0][todo[item]],checks[1][todo[item]],checks[2][todo[item]],inputs.parameters.maskPath))
+            logging.append('python py4DSTEM_Virtual_Image.py --hdf5-path=%s --disk-thrs-low=%f --disk-thrs-up=%f --virtual-images=%s --dpc-images=%s --plax=%s --mask-path=%s' %(hdf5_files[todo[item]],inputs.parameters.thresholdLower,inputs.parameters.thresholdUpper,checks[0][todo[item]],checks[1][todo[item]],checks[2][todo[item]],inputs.parameters.maskPath))
 
           #ToDo think about this printing in the context of an Error
           #this should be try statement 
