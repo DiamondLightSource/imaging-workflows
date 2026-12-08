@@ -146,7 +146,7 @@ spec:
           $OUTPUT/xanes-notebook.ipynb \
           -p first "{{`{{ inputs.parameters.first }}`}}" \
           -p last "{{`{{ inputs.parameters.last }}`}}" \
-          -p exclude "{{`{{ inputs.parameters.exclude }}`}}" \
+          -y "{exclude: {{`{{ inputs.parameters.exclude }}`}}, normalised: {{`{{ inputs.parameters.normalise }}`}}, brute: {{`{{ inputs.parameters.brute }}`}}}" \
           -p visit_dir "{{`{{ inputs.parameters.visitDir }}`}}" \
           -p outpath "{{`{{ inputs.parameters.outputFolder }}`}}/i14-xanes-auto.nxs" \
           -p normalised "{{`{{ inputs.parameters.normalise }}`}}" \
@@ -157,7 +157,6 @@ spec:
           -p sztol 0.9 \
           -p ref_index None \
           -p max_fractional_shift "{{`{{ inputs.parameters.max_fractional_shift }}`}}" \
-          -p brute "{{`{{ inputs.parameters.brute }}`}}" \
           -p auto_processing False \
           > $OUTPUT/notebook.log 2>&1
 
