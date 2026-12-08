@@ -69,8 +69,8 @@ spec:
   templates:
   - name: xanes-sparse-mount-files
     script:
-      image: python:3.10
-      command: [bash]
+      image: busybox:1.36
+      command: [sh]
       source: |
         echo '{{ .Files.Get "notebooks/xanes_sparse_stack_autoprocessing0.ipynb" | b64enc }}' | base64 -d > /tmp/notebook.ipynb
       volumeMounts:
