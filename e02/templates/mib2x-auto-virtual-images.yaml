@@ -145,8 +145,8 @@ spec:
           cmd_list = []
           verbose = True
 
-          thres_lower = "{{`{{ inputs.parameters.thresholdLower }}`}}"
-          thres_upper = "{{`{{ inputs.parameters.thresholdLower }}`}}"
+          thres_lower = {{`{{ inputs.parameters.thresholdLower }}`}}
+          thres_upper = {{`{{ inputs.parameters.thresholdLower }}`}}
           mask_path = "{{`{{ inputs.parameters.maskPath }}`}}"
 
           #start search for MIB files
