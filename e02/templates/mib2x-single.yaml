@@ -9,96 +9,8 @@ metadata:
     workflows.argoproj.io/description: |
       Converts a single time-stamped mib file within a sample directory of a visit
     workflows.diamond.ac.uk/repository: "https://github.com/DiamondLightSource/imaging-workflows"
-    workflows.diamond.ac.uk/parameter-schema.mib_path: |
-      {
-        "type": "string"
-      }
-    workflows.diamond.ac.uk/parameter-schema.reshape_option: |
-      {
-        "type": "string",
-        "oneOf": [
-          {
-            "const": "--auto-reshape",
-            "title": "Auto"
-          },
-          {
-            "const": "--no-reshaping",
-            "title": "None"
-          },
-          {
-            "const": "--use-fly-back",
-            "title": "Fly-back"
-          },
-          {
-            "const": "--known-shape",
-            "title": "By known shape"
-          }
-        ],
-        "default": "--auto-reshape"
-      }
-    workflows.diamond.ac.uk/parameter-schema.Scan_X: |
-      {
-        "type": "integer",
-        "minimum": 0,
-        "default": 256
-      }
-    workflows.diamond.ac.uk/parameter-schema.Scan_Y: |
-      {
-        "type": "integer",
-        "minimum": 0,
-        "default": 256
-      }
-    workflows.diamond.ac.uk/parameter-schema.iBF: |
-      {
-        "type": "boolean",
-        "default": true
-      }
-    workflows.diamond.ac.uk/parameter-schema.bin_sig_factor: |
-      {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 8,
-        "default": 4
-      }
-    workflows.diamond.ac.uk/parameter-schema.bin_nav_factor: |
-      {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 8,
-        "default": 4
-      }
-    workflows.diamond.ac.uk/parameter-schema.create_json: |
-      {
-        "type": "boolean",
-        "default": false
-      }
-    workflows.diamond.ac.uk/parameter-schema.ptycho_config: |
-      {
-        "type": "string",
-        "default": ""
-      }
-    workflows.diamond.ac.uk/parameter-schema.ptycho_template: |
-      {
-        "type": "string",
-        "default": ""
-      }
-    workflows.diamond.ac.uk/parameter-schema.nprocs: |
-      {
-        "type": "integer",
-        "minimum": 0,
-        "default": 8
-      }
-    workflows.diamond.ac.uk/parameter-schema.memory: |
-      {
-        "type": "string",
-        "pattern": "^[0-9]+[GMK]i$",
-        "default": "16Gi"
-      }
-    workflows.diamond.ac.uk/parameter-schema.DEBUG: |
-      {
-        "type": "integer",
-        "default": 1
-      }
+    workflows.diamond.ac.uk/parameter-schema: |
+      {{- .Files.Get "schema/mib2x_single_Schema.json" | nindent 6 }}
     workflows.diamond.ac.uk/ui-schema: |
       {{- .Files.Get "schema/mib2x_ui.json" | nindent 6 }}
 spec:
@@ -115,30 +27,24 @@ spec:
     inputs:
       parameters:
       - name: mib_path
+        value: "{{`{{workflow.parameters.mib_path}}`}}"
       - name: reshape_option
-        value: "--auto-reshape"
+        value: "{{`{{workflow.parameters.reshape_option}}`}}"
       - name: Scan_X
-        value: 256
+        value: "{{`{{workflow.parameters.Scan_X}}`}}"
       - name: Scan_Y
-        value: 256
+        value: "{{`{{workflow.parameters.Scan_Y}}`}}"
       - name: iBF
-        value: true
+        value: "{{`{{workflow.parameters.iBF}}`}}"
       - name: bin_sig_factor
-        value: 4
+        value: "{{`{{workflow.parameters.bin_sig_factor}}`}}"
       - name: bin_nav_factor
-        value: 4
-      - name: create_json
-        value: true
-      - name: ptycho_config
-        value: ""
-      - name: ptycho_template
-        value: ""
+        value: "{{`{{ workflow.parameters.bin_nav_factor }}`}}"
       - name: nprocs
-        value: 8
+        value: "{{`{{ workflow.parameters.nprocs }}`}}"
       - name: memory
-        value: 16Gi
-      - name: DEBUG
-        value: 1
+        value: "{{`{{ workflow.parameters.memory }}`}}" 
+
     script:
       image: ghcr.io/epsic-dls/mib2x:1.0.0
       imagePullPolicy: Always
@@ -148,7 +54,7 @@ spec:
       - name: OMP_NUM_THREADS
         value: "{{`{{ inputs.parameters.nprocs }}`}}"
       - name: M2X_DEBUG
-        value: "{{`{{ inputs.parameters.DEBUG }}`}}"
+        value: "0"
       command: [sh]
       source: |
         #!/bin/sh
@@ -165,18 +71,7 @@ spec:
         fi
         cmd+=("--bin-sig-factor={{`{{ inputs.parameters.bin_sig_factor }}`}}")
         cmd+=("--bin-nav-factor={{`{{ inputs.parameters.bin_nav_factor }}`}}")
-        if [ "{{`{{ inputs.parameters.create_json }}`}}" = "true" ]
-        then
-          cmd+=("--create-json")
-        fi
-        if [ -n "{{`{{ inputs.parameters.ptycho_config }}`}}" ]
-        then
-          cmd+=("--ptycho-config={{`{{ inputs.parameters.ptycho_config }}`}}")
-        fi
-        if [ -n "{{`{{ inputs.parameters.ptycho_template }}`}}" ]
-        then
-          cmd+=("--ptycho-template={{`{{ inputs.parameters.ptycho_template }}`}}")
-        fi
+
         # use exec to make application as PID 1 for signal handling
         echo "Executing: ${cmd[@]}"
         exec "${cmd[@]}"
