@@ -33,7 +33,7 @@
         "title": "Amount of memory required",
         "type": "string",
         "pattern": "^[0-9]+[GMK]i$",
-        "default": "32Gi"
+        "default": "100Gi"
       }
     }
 }
