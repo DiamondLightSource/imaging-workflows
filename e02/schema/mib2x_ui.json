@@ -75,46 +75,7 @@
           "elements": [
             {
               "type": "Group",
-              "label": "Configs for PtyREX",
-              "elements": [
-                {
-                  "type": "Control",
-                  "label": "Create PtyREX config",
-                  "scope": "#/properties/create_json"
-                },
-                {
-                  "type": "Control",
-                  "label": "The name of the generated config",
-                  "scope": "#/properties/ptycho_config",
-                  "rule": {
-                    "effect": "HIDE",
-                    "condition": {
-                      "scope": "#/properties/create_json",
-                      "schema": {
-                        "const": false
-                      }
-                    }
-                  }
-                },
-                {
-                  "type": "Control",
-                  "label": "Path of the PtyREX template config",
-                  "scope": "#/properties/ptycho_template",
-                  "rule": {
-                    "effect": "HIDE",
-                    "condition": {
-                      "scope": "#/properties/create_json",
-                      "schema": {
-                        "const": false
-                      }
-                    }
-                  }
-                }
-              ]
-            },
-            {
-              "type": "Group",
-              "label": "Resource and Debug Settings",
+              "label": "Resource",
               "elements": [
                 {
                   "type": "Control",
@@ -123,10 +84,6 @@
                 {
                   "type": "Control",
                   "scope": "#/properties/memory"
-                },
-                {
-                  "type": "Control",
-                  "scope": "#/properties/DEBUG"
                 }
               ]
             }
