@@ -63,16 +63,6 @@ spec:
         mkdir -p $OUTPUT
         echo '{{ .Files.Get "config/ePSIC_pty_config.json" | b64enc }}' | base64 -d > $OUTPUT/ePSIC_pty_config.json
 
-    outputs: 
-      parameters:
-        - name: config
-          value: "{{`{{ workflow.parameters.visitdir }}`}}/processing/{{`{{ workflow.parameters.outdir }}`}}/{{`{{ workflow.parameters.prefix }}`}}-pty_config.json"
-      artifacts:
-      - name: config-json
-        path: "{{`{{ workflow.parameters.visitdir }}`}}/processing/{{`{{ workflow.parameters.outdir }}`}}/{{`{{ workflow.parameters.prefix }}`}}-pty_config.json"
-        archive:
-          none: {}
-
   - name: find-ptycho
     inputs:
       parameters:
