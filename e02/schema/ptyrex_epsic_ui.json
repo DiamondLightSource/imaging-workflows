@@ -1,0 +1,44 @@
+{
+  "type": "VerticalLayout",
+  "options": {
+    "formWidth": "80%"
+  },
+  "elements": [
+    {
+      "type": "Group",
+      "label": "episc ptyrex config generation and job submission",
+      "elements": [
+        {
+          "type": "VerticalLayout",
+          "elements": [
+            {
+              "type": "Control",
+              "label": "sample_name",
+              "scope": "#/properties/sample_name"
+            },
+            {
+              "type": "Control",
+              "label": "num_detectors",
+              "scope": "#/properties/num_detectors"
+            },
+            {
+              "type": "Control",
+              "label": "iterations",
+              "scope": "#/properties/iterations"
+            },
+            {
+              "type": "Control",
+              "label": "Requested number of Processors",
+              "scope": "#/properties/nprocs"
+            },
+            {
+              "type": "Control",
+              "label": "Requested memory",
+              "scope": "#/properties/memory"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
