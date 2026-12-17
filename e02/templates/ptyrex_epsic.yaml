@@ -1,0 +1,404 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ClusterWorkflowTemplate
+metadata:
+  name: ptyrex-edit-submission
+  labels:
+    workflows.diamond.ac.uk/science-group-imaging: "true"
+  annotations:
+    workflows.argoproj.io/title: Editable Ptyrex job Submission
+    workflows.argoproj.io/description: |
+      Submit a Ptyrex job for a particular scan and projection within a given visit
+    workflows.diamond.ac.uk/repository: "https://github.com/DiamondLightSource/imaging-workflows"
+    workflows.diamond.ac.uk/parameter-schema: |
+      {{- .Files.Get "schema/ptyrex_epsic_Schema.json" | nindent 6}} 
+    workflows.diamond.ac.uk/ui-schema: |
+      {{- .Files.Get "schema/ptyrex_epsic_ui.json" | nindent 6}} 
+spec:
+  entrypoint: ptyrex-container
+  arguments:
+    parameters:
+    - name: visitdir
+      valueFrom:
+        configMapKeyRef:
+         name: sessionspaces
+         key: data_directory
+  volumes:
+  - name: session
+    hostPath:
+      path: "{{`{{ workflow.parameters.visitdir }}`}}"
+      type: Directory
+  volumeClaimTemplates:
+  - metadata:
+      name: tmpdir
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      resources: 
+        requests:
+          storage: 10Gi
+      storageClassName: netapp
+  templates:
+  - name: ptyrex-container
+    steps:
+    - - name: copy
+        template: copy-config
+    - - name: find
+        template: find-ptycho
+
+
+  - name: copy-config
+    inputs:
+      parameters:
+      - name: visit
+        value: "{{`{{ workflow.parameters.visitdir }}`}}"
+    script:
+      image: python:3.14
+      volumeMounts:
+      - name: session
+        mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
+      - name: tmpdir
+        mountPath: /tmp
+      command: [bash]
+      source: |
+        OUTPUT="{{`{{ workflow.parameters.visitdir }}`}}"/processing/
+        mkdir -p $OUTPUT
+        echo '{{ .Files.Get "config/ePSIC_pty_config.json" | b64enc }}' | base64 -d > $OUTPUT/ePSIC_pty_config.json
+
+  - name: find-ptycho
+    inputs:
+      parameters:
+      - name: visit
+        value: "{{`{{ workflow.parameters.visitdir }}`}}"
+      - name: sample_name
+        value: "{{`{{workflow.parameters.sample_name}}`}}"
+      - name: num_detectors
+        value: "{{`{{workflow.parameters.num_detectors}}`}}"
+      - name: iterations
+        value: "{{`{{workflow.parameters.iterations}}`}}"
+    outputs:
+      artifacts:
+      - name: find_files_logging
+        path: /tmp/find_files_logging.txt
+        archive:
+          none: {}
+    script:
+      image: python:3.10
+      volumeMounts:
+        - name: session
+          mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
+        - name: tmpdir
+          mountPath: /tmp
+      command: [python]
+      source: |
+        #aim of this code is to find timestamps and then check whether this any ptyrex
+        #reconstructions within the timestamp/pty_out/inital_recon/ folder if there is
+        #skip the directory otherwise perfrom a ptyrex recon
+
+        import numpy as np
+        import os
+        import glob
+        import h5py
+
+
+        def Meta2Config(acc,nCL,aps,rot, logging,factor=1.7, verbose=False):
+            '''This function converts the meta data from the 4DSTEM data set into parameters to be used in a ptyREX json file'''
+            '''The rotation angles noted here are from ptychographic reconstructions which have been successful. see the 
+            following directory for example reconstruction from which these values are derived:
+            /dls/science/groups/imaging/ePSIC_ptychography/experimental_data'''
+            if acc == 60e3:
+                scan_orientation = "11"
+                detector_orientation = "00"
+                rot_angle = 225 - rot
+                if verbose:
+                    logging.append('Rotation angle = ' + str(rot_angle))
+                if aps == 1:
+                    conv_angle = 51.5e-3
+                    if verbose:
+                        logging.append('Condenser aperture size is 50um has corresponding convergence semi angle of ' + str(conv_angle * 1e3) + 'mrad')
+                elif aps == 2:
+                    conv_angle = 39.1e-3
+                    if verbose:
+                        logging.append('Condenser aperture size is 40um has corresponding convergence semi angle of ' + str(conv_angle * 1e3) + 'mrad')
+                elif aps == 3:
+                    conv_angle = 30.6e-3
+                    if verbose:
+                        logging.append('Condenser aperture size is 30um has corresponding convergence semi angle of ' + str(conv_angle * 1e3) + 'mrad')
+                elif aps == 4:
+                    conv_angle =19.0e-3
+                    if verbose:
+                        logging.append('Condenser aperture size is 20um has corresponding convergence semi angle of ' + str(conv_angle * 1e3) + 'mrad')
+                else:
+                    logging.append('the aperture being used has unknwon convergence semi angle please consult confluence page or collect calibration data')
+            if acc == 80e3:
+                scan_orientation = "11"
+                detector_orientation = "00"
+                rot_angle = 238.5 - rot
+                if verbose:
+                    logging.append('Rotation angle = ' + str(rot_angle))
+                if aps == 1:
+                    conv_angle = 41.65e-3
+                    if verbose:
+                        logging.append('Condenser aperture size is 50um has corresponding convergence semi angle of ' + str(conv_angle * 1e3) + 'mrad')
+                elif aps == 2:
+                    conv_angle = 31.74e-3
+                    if verbose:
+                        logging.append('Condenser aperture size is 40um has corresponding convergence semi angle of ' + str(conv_angle * 1e3) + 'mrad')
+                elif aps == 3:
+                    conv_angle = 24.80e-3
+                    if verbose:
+                        logging.append('Condenser aperture size is 30um has corresponding convergence semi angle of ' + str(conv_angle * 1e3) + 'mrad')
+                elif aps == 4:
+                    conv_angle =15.44e-3
+                    if verbose:
+                        logging.append('Condenser aperture size is 20um has corresponding convergence semi angle of ' + str(conv_angle * 1e3) + 'mrad')
+                else:
+                    logging.append('the aperture being used has unknwon convergence semi angle please consult confluence page or collect calibration data')
+            elif acc == 200e3:
+                scan_orientation = "11"
+                detector_orientation = "00"
+                rot_angle = -107.585 - rot
+                if verbose:
+                    logging.append('Rotation angle = ' + str(rot_angle) +' Warning: This rotation angle need further calibration')
+                if aps == 1:
+                    conv_angle = 37.7e-3
+                    if verbose:
+                        logging.append('Condenser aperture size is 50um has corresponding convergence semi angle of ' + str(conv_angle * 1e3) + 'mrad')
+                elif aps == 2:
+                    conv_angle = 28.8e-3
+                    if verbose:
+                        logging.append('Condenser aperture size is 40um has corresponding convergence semi angle of ' + str(conv_angle * 1e3) + 'mrad')
+                elif aps == 3:
+                    conv_angle = 22.4e-3
+                    if verbose:
+                        logging.append('Condenser aperture size is 30um has corresponding convergence semi angle of ' + str(conv_angle * 1e3) + 'mrad')
+                elif aps == 4:
+                    conv_angle = 14.0
+                    if verbose:
+                        logging.append('Condenser aperture size is 20um has corresponding convergence semi angle of ' + str(conv_angle * 1e3) + 'mrad')
+                elif aps == 5:
+                    conv_angle = 6.4
+                    if verbose:
+                        logging.append('Condenser aperture size is 10um has corresponding convergence semi angle of ' + str(conv_angle * 1e3) + 'mrad')
+            elif acc == 300e3:
+                scan_orientation = "11",
+                detector_orientation = "00"
+                rot_angle = -85.5 - rot
+                if verbose:
+                    logging.append('Rotation angle = ' + str(rot_angle))
+                if aps == 1:
+                    conv_angle = 44.7e-3
+                    if verbose:
+                        logging.append('Condenser aperture size is 50um has corresponding convergence semi angle of ' + str(conv_angle * 1e3) + 'mrad')
+                elif aps == 2:
+                    conv_angle = 34.1e-3
+                    if verbose:
+                        logging.append('Condenser aperture size is 40um has corresponding convergence semi angle of ' + str(conv_angle * 1e3) + 'mrad')
+                elif aps == 3:
+                    conv_angle = 26.7e-3
+                    if verbose:
+                        logging.append('Condenser aperture size is 30um has corresponding convergence semi angle of ' + str(conv_angle * 1e3) + 'mrad')
+                elif aps == 4:
+                    conv_angle =16.7e-3
+                    if verbose:
+                        logging.append('Condenser aperture size is 20um has corresponding convergence semi angle of ' + str(conv_angle * 1e3) + 'mrad')
+                else:
+                    logging.append('the aperture being used has unknwon convergence semi angle please consult confluence page or collect calibration data')
+            else:
+                logging.append('Rotation angle for this acceleration voltage is unknown, please collect calibration data. Rotation angle being set to zero')
+                rot_angle = 0
+
+            '''this is incorrect way of calucating the actual camera length but okay for this prototype code'''
+            '''TODO: add py4DSTEM workflow which automatic determines the camera length from a small amount of reference data and the known convergence angle'''
+            camera_length = factor*nCL
+            if verbose:
+                logging.append('camera length estimated to be ' + str(camera_length))
+
+            return rot_angle,camera_length,conv_angle, scan_orientation, detector_orientation
+
+        def guess_shape(num_dps):
+            if num_dps == 262144:
+                Scan_X = 512
+                Scan_Y = 512
+                print("The scan shape will be 512*512")
+            elif num_dps == 261632:
+                Scan_X = 512
+                Scan_Y = 511
+                print("The scan shape will be 512*511")
+            elif num_dps == 261121:
+                Scan_X = 511
+                Scan_Y = 511
+                print("The scan shape will be 511*511")
+            elif num_dps == 65536:
+                Scan_X = 256
+                Scan_Y = 256
+                print("The scan shape will be 256*256")
+            elif num_dps == 65280:
+                Scan_X = 256
+                Scan_Y = 255
+                print("The scan shape will be 256*255")
+            elif num_dps == 65025:
+                Scan_X = 255
+                Scan_Y = 255
+                print("The scan shape will be 255*255")
+            elif num_dps == 16384:
+                Scan_X = 128
+                Scan_Y = 128
+                print("The scan shape will be 128*128")
+            elif num_dps == 16256:
+                Scan_X = 128
+                Scan_Y = 127
+                print("The scan shape will be 128*127")
+            elif num_dps == 16129:
+                Scan_X = 127
+                Scan_Y = 127
+            elif num_dps == 256:
+                Scan_X = 16
+                Scan_Y = 16
+                print("The scan shape will be 16*16")
+            else:
+                print("A proper scan shape was not detected, leaving template json scan parameters as they are...") 
+            return Scan_X, Scan_Y 
+
+        def gen_config(template_path, dest_path, config_name, meta_file_path, num_detectors, logging, factor=1.7, overwrite = False, verbose=False):
+            '''
+            A function to generate json file for PtyREX recontrsution for data collected on E02 using the meta data .hdf5
+            files in the /dls/e02/data directory. Is one of many functions designed allow automated ptyrex reconstruction
+            via notebook see _ptycho, Meta2Config.
+            :param template_path: path of the prexisting json which is being copied and being used as template
+            :param dest_path: the destination of the outputted json file
+            :param config_name: name of the json file being outputted
+            :param meta_file_path: hdf5 meta data file which cointains the information needed to fill out the json file
+            :param factor: a scaling factor used for manualy setting the camera length
+            :param overwrite: if true overwrites any existing json file which exist in the pty_out/inital folder with
+            the same config_name
+            :param verbose: If true prints out most of the text, while if false gives minial printout
+            :return: None
+            frederick allars 18-08-2025
+            '''
+
+            config_file = dest_path + '/' + config_name + '.json'
+
+            with open(template_path, 'r') as template_file:
+                pty_expt = json.load(template_file)
+            data_path = meta_file_path
+
+            pty_expt['base_dir'] = dest_path
+            pty_expt['process']['save_dir'] = dest_path
+            pty_expt['experiment']['data']['data_path'] = data_path
+
+            with h5py.File(meta_file_path, 'r') as microscope_meta:
+                meta_values = microscope_meta['metadata']
+                acc = meta_values['ht_value(V)'][()]
+                nCL = meta_values['nominal_camera_length(m)'][()]
+                aps = meta_values['aperture_size'][()]
+                rot = meta_values['nominal_scan_rotation'][()]
+
+                '''detemine the rotation angle and camera length from the HT value (accerlation voltage) and nomial camera length,
+                also determine the convergence angle from the aperture size used'''
+                rotation_angle, camera_length, conv_angle, scan_orientation, detector_orientation, logging = Meta2Config(acc, nCL, aps, rot, logging, factor, verbose)
+
+                pty_expt['process']['common']['scan']['rotation'] = rotation_angle
+                pty_expt['experiment']['detector']['position'] = [0, 0, camera_length]
+                pty_expt['experiment']['optics']['lens']['alpha'] = conv_angle * 2
+                try:
+                    pty_expt['process']['common']['scan']['N'] = [int(meta_values['4D_shape'][:2][0]),
+                                                                  int(meta_values['4D_shape'][:2][1])]
+                except:
+                    logging.append('4D data shape is unavailable from the meta data trying a different method...')
+                    try:
+                        guess_shape(microscope_meta['data']['frames'].shape[0])
+                    except:
+                        pass
+
+                pty_expt['process']['common']['source']['energy'] = [float(np.array(meta_values['ht_value(V)']))]
+                pty_expt['process']['common']['scan']['dR'] = [float(np.array(meta_values['step_size(m)'])),
+                                                                  float(np.array(meta_values['step_size(m)']))]
+                # pty_expt['experiment']['optics']['lens']['alpha'] = 2 * float(np.array(meta_values['convergence_semi-angle(rad)']))
+                pty_expt['experiment']['optics']['lens']['defocus'] = [float(np.array(meta_values['defocus(nm)']) * 1e-9),
+                                                                          float(np.array(meta_values['defocus(nm)']) * 1e-9)]
+                pty_expt['process']['save_prefix'] = config_name
+
+                if num_detectors == 1:
+                  pty_expt['process']['common']['Detector']['crop'] = [255,255]
+                elif num_detectors == 4:
+                  pty_expt['process']['common']['Detector']['crop'] = [512,512]
+                else:
+                  pty_expt['process']['common']['Detector']['crop'] = [512,512]
+                  logging.append('unexpected number of detectors defaulting to 4 detectors')
+
+                pty_expt['process']['common']['Detector']['orientation'] = detector_orientation
+                pty_expt['process']['common']['scan']['orientation'] = scan_orientation
+
+
+            if os.path.exists(config_file) & ~overwrite:
+                if verbose:
+                    logging.append('\nskipping this file as json file already exists, instead edit the exitsing json file or name it'
+                          ' something different\n')
+            else:
+                if overwrite & verbose:
+                    logging.append('\noverwriting existing File...\n')
+                with open(config_file, 'w') as f:
+                    json.dump(pty_expt, f, indent=4)
+            return config_file, logging
+
+        visit = "{{`{{ workflow.parameters.visitdir }}`}}"
+        linking = 'processing/Merlin'
+        sample_name = "{{`{{ inputs.parameters.sample_name }}`}}"
+        template = visit + 'processing/ePSIC_pty_config.json'
+        config = "{{`{{inputs.parameters.sample_name}}`}}"
+        iterations = "{{`{{inputs.parameters.iterations}}`}}"
+        data_list = []
+        metadata_list = []
+        data_stamps = []
+        processed_stamps = []
+        logging = []
+        to_process_stamps = {}
+        config_list = []
+
+        search_string_data = '%s/%s/%s/*/**_data.hdf5' % (visit, linking, sample_name)
+        search_string_meta = '%s/%s/%s/*/**.hdf' % (visit, linking, sample_name)
+        logging.append(search_string_data)
+        detected_data = glob.glob(search_string_data)
+        detected_meta = glob.glob(search_string_meta)
+        detected_data.sort()
+        detected_meta.sort()
+
+        for num, file in enumerate(detected_data):
+            data_stamps.append(file.split('/')[-1][:-10])
+            tmp_dir = ('/').join(file.split('/')[:-1])+'/pty_out/initial_recon/'
+            if os.path.exists(tmp_dir) != True:#os.path.isdir(tmp_dir) != True:
+                os.makedirs(tmp_dir)
+            else:
+                logging.append('%s already exists, skipping creation step \n' % (tmp_dir))
+            #now check within the quantem folder where corresponding hdf5 file exists which suggest that the data has been processed before
+            recon_search_string = tmp_dir + '**.hdf'
+            recons = glob.glob(recon_search_string)
+            if len(recons)>0:
+                processed_stamps.append(data_stamps[-1])
+            else:
+                to_process_stamps[data_stamps[-1]]=num  
+        logging.append(f'time stamps of data: {data_stamps}')
+        logging.append(f'already processed data: \n{processed_stamps}')
+        logging.append(f'to process: \n{to_process_stamps}')
+
+        num_detectors = "{{`{{workflow.parameters.num_detectors}}`}}"
+
+        for x in to_process_stamps:
+            logging.append('\nnow looking at timestamp: {%s}...\n' % (x))
+            outdir = '/'.join(tmp_dir.split('/')[:9]) + '/' + x + '/' + '/'.join(tmp_dir.split('/')[10:])
+            logging.append('the ptyrex json will be saved to: %s\nwith name: %s' % (outdir, config))
+            metadata = detected_meta[to_process_stamps[x]]
+            config_file, logging = gen_config(template, outdir, config, metadata, num_detectors, iterations, logging, factor=1.7, overwrite = False, verbose=False)
+            config_list.append(config_file)
+
+        for x in config_list:
+          print(x)
+
+        #ToDo think about this printing in the context of an Error
+        #this should be try statement 
+        with open("/tmp/find_files_logging.txt",'w') as ofile:
+          for item in logging:
+            print(item,file=ofile)
+
+  
+
+
