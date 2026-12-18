@@ -2,13 +2,6 @@
   "type": "object",
     "description": "basic inputs for ptyrex submission",
     "properties": {
-        "scanId": {
-            "default": null,
-            "maximum": 10000000000,
-            "minimum": 0,
-            "title": "Scan number",
-            "type": "integer"
-        },
         "num_detectors": {
             "default": 4,
             "maximum": 4,

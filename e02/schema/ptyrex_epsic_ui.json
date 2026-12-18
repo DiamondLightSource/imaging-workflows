@@ -25,16 +25,6 @@
               "type": "Control",
               "label": "iterations",
               "scope": "#/properties/iterations"
-            },
-            {
-              "type": "Control",
-              "label": "Requested number of Processors",
-              "scope": "#/properties/nprocs"
-            },
-            {
-              "type": "Control",
-              "label": "Requested memory",
-              "scope": "#/properties/memory"
             }
           ]
         }

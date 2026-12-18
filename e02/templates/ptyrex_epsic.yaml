@@ -5,7 +5,7 @@ metadata:
   labels:
     workflows.diamond.ac.uk/science-group-imaging: "true"
   annotations:
-    workflows.argoproj.io/title: Editable Ptyrex job Submission
+    workflows.argoproj.io/title: ePSIC Ptyrex Config Generation and processing workflow
     workflows.argoproj.io/description: |
       Submit a Ptyrex job for a particular scan and projection within a given visit
     workflows.diamond.ac.uk/repository: "https://github.com/DiamondLightSource/imaging-workflows"
