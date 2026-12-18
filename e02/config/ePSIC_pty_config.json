@@ -1,13 +1,13 @@
 {
-    "base_dir": "/dls/e02/data/2025/mg42192-1/processing/Merlin/1wt_pd_Ceo2fsp/20250729_115422/pty_out/initial_recon",
+    "base_dir": "",
     "experiment": {
         "data": {
             "bit_depth": 16,
             "dask": 0,
             "data_key": "data/frames",
-            "data_path": "/dls/e02/data/2025/mg42192-1/processing/Merlin/1wt_pd_Ceo2fsp/20250729_115422/20250729_115422.hdf",
+            "data_path": "",
             "dead_pixel_flag": 1,
-            "dead_pixel_path": "/dls_sw/e02/medipix_mask/29042024_12bitmask2.h5",
+            "dead_pixel_path": "",
             "flat_field_flag": 0,
             "flat_field_path": "None",
             "load_flag": 1,
@@ -158,9 +158,9 @@
         "cores": 4,
         "gpu_flag": 1,
         "interaction": "matplotlib",
-        "save_dir": "/dls/e02/data/2025/mg42192-1/processing/Merlin/1wt_pd_Ceo2fsp/20250729_115422/pty_out/initial_recon",
+        "save_dir": "",
         "save_interval": 1,
-        "save_prefix": "1wt_pd_Ceo2fsp",
+        "save_prefix": "",
         "subset_type": "random"
     }
 }
