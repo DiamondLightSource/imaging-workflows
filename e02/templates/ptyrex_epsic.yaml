@@ -389,7 +389,7 @@ spec:
             outdir = '/'.join(tmp_dir.split('/')[:9]) + '/' + x + '/' + '/'.join(tmp_dir.split('/')[10:])
             logging.append('the ptyrex json will be saved to: %s\nwith name: %s' % (outdir, config))
             metadata = detected_meta[to_process_stamps[x]]
-            config_file, logging = gen_config(template, outdir, config, metadata, num_detectors, iterations, logging=logging, factor=1.7, overwrite = False, verbose=False)
+            config_file, logging = gen_config(template, outdir, config, metadata, num_detectors, logging=logging, iterations=iterations, factor=1.7, overwrite = False, verbose=False)
             config_list.append(config_file)
 
         for x in config_list:
