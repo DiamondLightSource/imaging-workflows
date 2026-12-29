@@ -81,13 +81,14 @@ spec:
         archive:
           none: {}
     script:
-      image: python:3.10
+      image: gitlab.diamond.ac.uk:5050/scisoft/ptychography/dimtools/mib2x
+      imagePullPolicy: Always
       volumeMounts:
         - name: session
           mountPath: "{{`{{ workflow.parameters.visitdir }}`}}"
         - name: tmpdir
           mountPath: /tmp
-      command: [python]
+      command: [/bin/python]
       source: |
         #aim of this code is to find timestamps and then check whether this any ptyrex
         #reconstructions within the timestamp/pty_out/inital_recon/ folder if there is
