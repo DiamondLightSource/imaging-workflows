@@ -321,14 +321,14 @@ spec:
                 pty_expt['process']['save_prefix'] = config_name
 
                 if num_detectors == 1:
-                  pty_expt['process']['common']['Detector']['crop'] = [255,255]
+                  pty_expt['process']['common']['detector']['crop'] = [255,255]
                 elif num_detectors == 4:
-                  pty_expt['process']['common']['Detector']['crop'] = [512,512]
+                  pty_expt['process']['common']['detector']['crop'] = [512,512]
                 else:
-                  pty_expt['process']['common']['Detector']['crop'] = [512,512]
+                  pty_expt['process']['common']['detector']['crop'] = [512,512]
                   logging.append('unexpected number of detectors defaulting to 4 detectors')
 
-                pty_expt['process']['common']['Detector']['orientation'] = detector_orientation
+                pty_expt['process']['common']['detector']['orientation'] = detector_orientation
                 pty_expt['process']['common']['scan']['orientation'] = scan_orientation
 
 
