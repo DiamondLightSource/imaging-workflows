@@ -98,6 +98,7 @@ spec:
         import os
         import glob
         import h5py
+        import json
 
 
         def Meta2Config(acc,nCL,aps,rot, logging,factor=1.7, verbose=False):
