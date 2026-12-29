@@ -259,7 +259,7 @@ spec:
                 print("A proper scan shape was not detected, leaving template json scan parameters as they are...") 
             return Scan_X, Scan_Y 
 
-        def gen_config(template_path, dest_path, config_name, meta_file_path, num_detectors, logging, factor=1.7, overwrite = False, verbose=False):
+        def gen_config(template_path, dest_path, config_name, meta_file_path, num_detectors, logging, iterations, factor=1.7, overwrite = False, verbose=False):
             '''
             A function to generate json file for PtyREX recontrsution for data collected on E02 using the meta data .hdf5
             files in the /dls/e02/data directory. Is one of many functions designed allow automated ptyrex reconstruction
@@ -316,6 +316,7 @@ spec:
                 # pty_expt['experiment']['optics']['lens']['alpha'] = 2 * float(np.array(meta_values['convergence_semi-angle(rad)']))
                 pty_expt['experiment']['optics']['lens']['defocus'] = [float(np.array(meta_values['defocus(nm)']) * 1e-9),
                                                                           float(np.array(meta_values['defocus(nm)']) * 1e-9)]
+                pty_expt['process']['PIE']['iterations'] = iterations
                 pty_expt['process']['save_prefix'] = config_name
 
                 if num_detectors == 1:
@@ -388,7 +389,7 @@ spec:
             outdir = '/'.join(tmp_dir.split('/')[:9]) + '/' + x + '/' + '/'.join(tmp_dir.split('/')[10:])
             logging.append('the ptyrex json will be saved to: %s\nwith name: %s' % (outdir, config))
             metadata = detected_meta[to_process_stamps[x]]
-            config_file, logging = gen_config(template, outdir, config, metadata, num_detectors, iterations, logging, factor=1.7, overwrite = False, verbose=False)
+            config_file, logging = gen_config(template, outdir, config, metadata, num_detectors, iterations, logging=logging, factor=1.7, overwrite = False, verbose=False)
             config_list.append(config_file)
 
         for x in config_list:
