@@ -214,7 +214,7 @@ spec:
             if verbose:
                 logging.append('camera length estimated to be ' + str(camera_length))
 
-            return rot_angle,camera_length,conv_angle, scan_orientation, detector_orientation
+            return rot_angle,camera_length,conv_angle, scan_orientation, detector_orientation, logging
 
         def guess_shape(num_dps):
             if num_dps == 262144:
