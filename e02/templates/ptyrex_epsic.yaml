@@ -345,7 +345,7 @@ spec:
         visit = "{{`{{ workflow.parameters.visitdir }}`}}"
         linking = 'processing/Merlin'
         sample_name = "{{`{{ inputs.parameters.sample_name }}`}}"
-        template = visit + 'processing/ePSIC_pty_config.json'
+        template = visit + '/processing/ePSIC_pty_config.json'
         config = "{{`{{inputs.parameters.sample_name}}`}}"
         iterations = "{{`{{inputs.parameters.iterations}}`}}"
         data_list = []
